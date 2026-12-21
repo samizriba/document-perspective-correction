@@ -1,0 +1,326 @@
+% Présentation du projet : correction de perspective de documents (Beamer, 16:9)
+% Compilation : pdflatex presentation.tex (deux fois), ou Overleaf avec le dossier figures/
+% Texte oral : il se trouve dans les \note{...}. Pour l'afficher, retirer le % de la ligne "show notes".
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% ---------- À compléter ----------
+\newcommand{\auteur}{Sami Zriba}
+\newcommand{\etablissement}{EMSI -- 5IADATA3}
+\newcommand{\encadrant}{Aarich Mounia}
+\newcommand{\annee}{2026--2027}
+% ---------------------------------
+
+%\setbeameroption{show notes}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\fi
+\usepackage[french]{babel}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{babel,arrows.meta,positioning}
+\graphicspath{{figures/}}
+
+% ---------- Style ----------
+\definecolor{vert}{RGB}{46,125,80}
+\definecolor{vertclair}{RGB}{233,244,237}
+\definecolor{gris}{RGB}{90,96,92}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{structure}{fg=vert}
+\setbeamercolor{frametitle}{bg=vert,fg=white}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=5.5mm,dp=3mm,leftskip=8mm,rightskip=8mm]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{itemize item}{\textcolor{vert}{\textbullet}}
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{\hspace{8mm}\tiny\color{gris}Correction de perspective de documents\hfill
+  \insertframenumber\,/\,\inserttotalframenumber\hspace{8mm}}\vspace{2.5mm}}
+
+\newcommand{\vignette}[3]{\begin{minipage}[t]{#1\linewidth}\centering
+  \includegraphics[width=\linewidth]{#2}\\ {\scriptsize #3}\end{minipage}}
+\newcommand{\chiffre}[2]{\begin{minipage}[t]{0.23\linewidth}\centering
+  {\huge\bfseries\color{vert}#1}\\[1mm] {\scriptsize #2}\end{minipage}}
+\tikzset{
+  bloc/.style={draw=vert,fill=vertclair,rounded corners=2pt,align=center,font=\scriptsize,
+    minimum height=10mm,text width=27mm},
+  fort/.style={bloc,fill=vert,text=white},
+  fleche/.style={-{Latex[length=2mm]},gris,thick}}
+
+\begin{document}
+% babel (français) rend ; : ! ? actifs, ce qui bloque pgfplots dans une diapositive Beamer
+\ifPDFTeX\shorthandoff{;:!?}\fi
+
+% ==================== 1. Titre ====================
+{
+\setbeamercolor{background canvas}{bg=vert}
+\begin{frame}[plain]
+  \color{white}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      {\LARGE\bfseries Correction de perspective de documents}\\[9mm]
+      {\small\textbf{\auteur}}\\[1mm]
+      {\footnotesize Encadrant : \encadrant\\ \etablissement\\ \annee}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \includegraphics[width=\linewidth]{detection}
+    \end{column}
+  \end{columns}
+  \note{Bonjour. Je vous présente mon projet de vision par ordinateur : la correction de perspective de documents.}
+\end{frame}
+}
+
+% ==================== 2. Problème ====================
+\begin{frame}{Une feuille photographiée de travers devient difficile à lire}
+  \begin{columns}[c]
+    \begin{column}{0.44\textwidth}
+      Sur une photo, la page rectangulaire apparaît comme un quadrilatère déformé.
+
+      \medskip
+      \textbf{Objectif :} retrouver la page à plat, automatiquement et à partir d'une seule photo.
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[height=3.4cm]{original}\hspace{3mm}\includegraphics[height=3.4cm]{warped}\\[1mm]
+      {\scriptsize Photo d'entrée, puis page redressée}
+    \end{column}
+  \end{columns}
+  \note{Quand je photographie une feuille, je ne suis presque jamais parfaitement en face. La feuille apparaît déformée. Mon objectif est de la remettre à plat automatiquement, comme avec un scanner.}
+\end{frame}
+
+% ==================== 3. Démarche ====================
+\begin{frame}{Le traitement suit quatre phases}
+  \centering
+  \begin{tikzpicture}[node distance=6mm]
+    \node[bloc] (a) {\textbf{1. Prétraitement}\\lissage, Canny};
+    \node[bloc,right=of a] (b) {\textbf{2. Extraction}\\Hough, contours};
+    \node[bloc,right=of b] (c) {\textbf{3. Matrice}\\homographie $H$};
+    \node[bloc,right=of c] (d) {\textbf{4. Redressement}\\page à plat};
+    \draw[fleche] (a)--(b); \draw[fleche] (b)--(c); \draw[fleche] (c)--(d);
+  \end{tikzpicture}
+
+  \bigskip
+  \begin{minipage}{0.94\linewidth}
+    La photo est d'abord nettoyée pour faire ressortir les bords. Ces bords servent à trouver les quatre coins de la feuille, qui permettent ensuite de calculer la matrice $H$. Cette matrice est enfin appliquée à la photo pour obtenir la page à plat. La matrice est recalculée pour chaque photo, à partir de ses quatre coins : aucun entraînement préalable n'est nécessaire.
+  \end{minipage}
+  \note{Mon traitement suit les quatre phases du sujet : je prépare l'image, je cherche les quatre coins, je calcule une matrice, puis je redresse la page. Je précise que ce n'est pas un apprentissage avec un réseau de neurones : c'est un calcul direct, refait pour chaque image.}
+\end{frame}
+
+% ==================== 4. Données ====================
+\begin{frame}{509 photos simulées, dont les coins sont connus exactement}
+  Chaque page scannée (Kaggle) est posée en perspective sur un fond, avec une ombre, du bruit et du flou.
+
+  \bigskip
+  \vignette{0.185}{cl_bois}{Bois (102)}\hfill
+  \vignette{0.185}{cl_bureau_sombre}{Bureau sombre (102)}\hfill
+  \vignette{0.185}{cl_tissu}{Tissu (102)}\hfill
+  \vignette{0.185}{cl_bureau_clair}{Bureau clair (102)}\hfill
+  \vignette{0.185}{cl_encombre}{Encombré (101)}
+
+  \bigskip
+  Le scan d'origine sert de référence pour juger le redressement.
+  \note{J'ai utilisé une base Kaggle de 509 pages scannées. Comme elles sont déjà à plat, j'ai fabriqué des photos simulées, avec cinq types de fond. Je connais donc exactement la position des coins, et je peux mesurer mes erreurs.}
+\end{frame}
+
+% ==================== 5. Phase 1 ====================
+\begin{frame}{Phase 1 : le lissage et Canny font ressortir les bords}
+  \begin{columns}[c]
+    \begin{column}{0.44\textwidth}
+      \begin{itemize}
+        \item Réduction à 500 pixels de haut et passage en gris
+        \item Lissage pour réduire le bruit et effacer le texte
+        \item Filtre de Canny pour détecter les bords
+      \end{itemize}
+
+      \medskip
+      Les seuils de Canny s'adaptent au contraste de chaque photo.
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \vignette{0.48}{original}{Image réduite}\hfill
+      \vignette{0.48}{edges}{Bords détectés}
+    \end{column}
+  \end{columns}
+  \note{D'abord, je réduis l'image et je la lisse pour effacer le bruit et le texte. Puis j'applique le filtre de Canny. Je calcule ses seuils à partir du contraste de chaque image, parce que la règle classique échouait sur les images claires.}
+\end{frame}
+
+% ==================== 6. Phase 2 : méthodes ====================
+\begin{frame}{Phase 2 : deux méthodes cherchent les quatre coins}
+  \centering
+  \vignette{0.30}{contours}{Méthode 1 : grands contours}\hfill
+  \vignette{0.30}{hough}{Méthode 2 : droites de Hough}\hfill
+  \vignette{0.30}{detection}{Quadrilatère retenu}
+
+  \bigskip
+  \begin{minipage}{0.96\linewidth}
+    La méthode du contour est précise, mais elle demande un bord presque continu. La méthode de Hough cherche des droites et retrouve les coins à leurs intersections, même si un bord est coupé. Les deux méthodes se complètent : le programme garde le quadrilatère qui suit le mieux les bords.
+  \end{minipage}
+  \note{Ensuite, je cherche les quatre coins avec deux méthodes. La première cherche le plus grand contour à quatre côtés. La seconde trouve des droites avec la transformée de Hough, puis calcule leurs intersections. Elles se complètent.}
+\end{frame}
+
+% ==================== 7. Phase 2 : choix ====================
+\begin{frame}{Le quadrilatère qui suit le mieux les bords est retenu}
+  \begin{columns}[c]
+    \begin{column}{0.50\textwidth}
+      \begin{itemize}
+        \item Le périmètre doit suivre les bords détectés.
+        \item Le papier doit être plus clair que le fond.
+        \item En dessous de 35~\% de bords suivis, l'image est rejetée.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \textbf{Affinage en pleine résolution}
+
+      \medskip
+      {\small
+      \begin{tabular}{lr}
+        \toprule
+        & \textbf{Erreur médiane}\\
+        \midrule
+        Avant & 3,7 pixels\\
+        Après & \textbf{0,3 pixel}\\
+        \bottomrule
+      \end{tabular}}
+    \end{column}
+  \end{columns}
+  \note{Je garde le quadrilatère qui colle le mieux aux bords, en vérifiant que le papier est plus clair que le fond. Enfin, j'affine les coins en pleine résolution : l'erreur médiane passe de 3,7 pixels à 0,3 pixel.}
+\end{frame}
+
+% ==================== 8. Phase 3 ====================
+\begin{frame}{Phase 3 : quatre coins suffisent pour calculer la matrice}
+  \[
+    s\begin{pmatrix}u\\v\\1\end{pmatrix}
+    = \begin{pmatrix}h_{11}&h_{12}&h_{13}\\h_{21}&h_{22}&h_{23}\\h_{31}&h_{32}&1\end{pmatrix}
+    \begin{pmatrix}x\\y\\1\end{pmatrix}
+  \]
+  \begin{itemize}
+    \item $(x,y)$ est un point de la photo, $(u,v)$ le point correspondant de la page à plat.
+    \item 8 inconnues, et 2 équations par coin : $4 \times 2 = 8$.
+    \item Le calcul d'OpenCV est vérifié par une méthode DLT écrite pour le projet. Sur l'exemple, l'écart est de $4 \times 10^{-8}$.
+  \end{itemize}
+  \note{Dans la troisième phase, je calcule la matrice de perspective, appelée homographie. Elle a huit inconnues, et mes quatre coins donnent huit équations. J'utilise OpenCV et je vérifie avec ma propre version du calcul : les deux donnent la même matrice.}
+\end{frame}
+
+% ==================== 9. Phase 4 ====================
+\begin{frame}{Phase 4 : la page est redressée en pleine résolution}
+  \begin{columns}[c]
+    \begin{column}{0.42\textwidth}
+      La matrice est appliquée à la photo d'origine.
+
+      \medskip
+      Trois rendus sont proposés :
+      \begin{itemize}
+        \item brut ;
+        \item couleur renforcée ;
+        \item scan noir et blanc.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \centering
+      \includegraphics[width=0.46\linewidth]{warped}\hfill\includegraphics[width=0.46\linewidth]{enhanced}\\[1mm]
+      {\scriptsize Page redressée, puis rendu noir et blanc}
+    \end{column}
+  \end{columns}
+  \note{Dans la quatrième phase, j'applique cette matrice à la photo et j'obtiens la page à plat. Je peux aussi produire un rendu noir et blanc, comme un vrai scan.}
+\end{frame}
+
+% ==================== 10. Résultats ====================
+\begin{frame}{Combiner les deux méthodes donne 97,5~\% de réussite}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      xbar,width=0.80\linewidth,height=3.9cm,xmin=0,xmax=112,
+      bar width=9pt,enlarge y limits=0.3,
+      axis x line=none,axis y line*=left,axis line style={gris},ytick style={draw=none},
+      symbolic y coords={comb,hough,cont},ytick=data,
+      yticklabels={{Combinaison},{Hough seul},{Contour seul}},
+      tick label style={font=\small},
+      nodes near coords={\pgfmathprintnumber[fixed,precision=1,use comma]{\pgfplotspointmeta}~\%},
+      nodes near coords style={font=\small,text=black}]
+      \addplot[fill=vert,draw=none] coordinates {(97.5,comb) (85.5,hough) (90.2,cont)};
+    \end{axis}
+  \end{tikzpicture}
+
+  \medskip
+  \chiffre{509}{images simulées}\hfill
+  \chiffre{0,990}{IoU moyen}\hfill
+  \chiffre{0,3 px}{erreur médiane des coins}\hfill
+  \chiffre{1,1 s}{pour une image}
+
+  \medskip
+  {\scriptsize Détection correcte : recouvrement (IoU) d'au moins 0,90 avec le vrai document.}
+  \note{Sur mes 509 images, j'obtiens 97,5 \% de détections correctes. Le contour seul donne 90 \%, et Hough seul 85 \% : combiner les deux est donc utile. L'erreur médiane est de 0,3 pixel.}
+\end{frame}
+
+% ==================== 11. Vraies photos ====================
+\begin{frame}{Sur de vraies photos, le taux descend à 50~\%}
+  \begin{columns}[c]
+    \begin{column}{0.40\textwidth}
+      Test sur 250 images de la base SmartDoc 2015 :
+
+      \medskip
+      \begin{itemize}
+        \item \textbf{58 à 85~\%} sur les trois fonds dégagés ;
+        \item \textbf{moins de 5~\%} sur les deux fonds très encombrés.
+      \end{itemize}
+
+      \medskip
+      Les objets et les autres feuilles masquent les bords.
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \vignette{0.48}{real_background03}{Document détecté}\hfill
+      \vignette{0.48}{real_background05}{Aucun document retenu}
+    \end{column}
+  \end{columns}
+  \note{J'ai aussi testé 250 vraies photos. Là, je tombe à 50 \%. Cela marche mieux sur les fonds dégagés, mais presque jamais quand le bureau est très encombré. Le score de 97,5 \% ne vaut donc que pour mes images simulées.}
+\end{frame}
+
+% ==================== 12. Limites ====================
+\begin{frame}{Les fonds encombrés restent la principale difficulté}
+  \begin{columns}[t]
+    \begin{column}{0.47\textwidth}
+      \textcolor{vert}{\textbf{Limites}}
+      \begin{itemize}
+        \item La base simulée est plus facile que la réalité.
+        \item La feuille doit être plane et plus claire que le fond.
+        \item Les mêmes images ont servi à la mise au point et à l'évaluation.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textcolor{vert}{\textbf{Améliorations possibles}}
+      \begin{itemize}
+        \item Mieux choisir entre contour et Hough
+        \item Entraîner un réseau de neurones sur de vraies photos
+        \item Ajouter une reconnaissance de texte
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \note{La principale limite concerne les bureaux encombrés. Pour aller plus loin, je voudrais entraîner un petit réseau de neurones à trouver les coins sur de vraies photos.}
+\end{frame}
+
+% ==================== 13. Conclusion ====================
+\begin{frame}{Conclusion}
+  Ce projet réalise les quatre phases demandées, de la détection des bords au redressement de la page, et chaque étape reste explicable. Sur la base simulée, 97,5~\% des documents sont correctement détectés. Lorsque la détection échoue, l'application web permet de placer les coins à la main. La prochaine étape est d'améliorer les résultats sur de vraies photos, surtout quand le fond est encombré.
+
+  \note{En conclusion, mon projet réalise les quatre phases demandées, avec de bons résultats sur la base simulée et une application utilisable. La prochaine étape est de progresser sur les vraies photos.}
+\end{frame}
+
+% ==================== 14. Remerciements ====================
+{
+\setbeamercolor{background canvas}{bg=vert}
+\begin{frame}[plain]
+  \centering
+  {\Huge\bfseries\color{white} Merci pour votre attention}
+  \note{Merci pour votre attention, je réponds volontiers à vos questions.}
+\end{frame}
+}
+
+\end{document}

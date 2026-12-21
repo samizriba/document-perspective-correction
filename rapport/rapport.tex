@@ -1,0 +1,632 @@
+% Rapport du projet : correction de perspective de documents
+% Compilation : pdflatex rapport.tex (deux fois), ou Overleaf (dossier complet, figures comprises)
+\documentclass[11pt,a4paper]{article}
+
+% ---------- À compléter ----------
+\newcommand{\auteur}{Sami Zriba}
+\newcommand{\etablissement}{EMSI -- 5IADATA3}
+\newcommand{\encadrant}{Aarich Mounia}
+\newcommand{\annee}{2026--2027}
+% ---------------------------------
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[french]{babel}
+\usepackage{microtype}
+\usepackage[hmargin=2.2cm,vmargin=1.9cm,headheight=15pt,includehead=false,headsep=5mm,footskip=9mm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{babel,arrows.meta,positioning}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+
+% ---------- Couleurs ----------
+\definecolor{vert}{RGB}{46,125,80}
+\definecolor{vertclair}{RGB}{233,244,237}
+\definecolor{gris}{RGB}{90,96,92}
+
+\hypersetup{colorlinks=true,linkcolor=vert,urlcolor=vert,
+  pdftitle={Correction de perspective de documents}}
+\graphicspath{{figures/}}
+
+% ---------- Mise en forme ----------
+\lstset{basicstyle=\small\ttfamily,backgroundcolor=\color{vertclair},frame=leftline,framerule=2pt,
+  rulecolor=\color{vert},xleftmargin=4mm,framesep=3mm,columns=fullflexible,keepspaces=true,
+  aboveskip=2mm,belowskip=2mm,showstringspaces=false}
+\newcommand{\vignette}[3]{\begin{minipage}[t]{#1\linewidth}\centering
+  \includegraphics[width=\linewidth]{#2}\\ {\footnotesize #3}\end{minipage}}
+\tikzset{
+  bloc/.style={draw=vert,fill=vertclair,rounded corners=2pt,align=center,font=\footnotesize\sffamily,
+    minimum height=11mm,text width=32mm},
+  fort/.style={bloc,fill=vert,text=white},
+  fleche/.style={-{Latex[length=2mm]},gris,thick}}
+\titleformat{\section}{\Large\bfseries\sffamily\color{vert}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\sffamily\color{vert}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.5em}{0.6em}
+\titlespacing*{\subsection}{0pt}{1em}{0.35em}
+\captionsetup{font=small,labelfont={bf,color=vert}}
+\setlist{nosep,leftmargin=1.6em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{gris}Correction de perspective de documents}
+\fancyhead[R]{\small\sffamily\color{gris}Vision par ordinateur}
+\fancyfoot[C]{\small\sffamily\color{gris}\thepage}
+\renewcommand{\headrule}{{\color{vert}\hrule height 0.6pt}}
+
+\begin{document}
+
+% ==================== Page 1 : couverture ====================
+\begin{titlepage}
+\sffamily
+\begin{tcolorbox}[enhanced,sharp corners,boxrule=0pt,colback=vert,coltext=white,
+  left=10mm,right=10mm,top=14mm,bottom=14mm]
+  {\bfseries\Huge Correction de perspective\\[3mm] de documents}
+\end{tcolorbox}
+\vspace{1.4cm}
+\begin{center}
+  \includegraphics[height=7cm]{detection}\hspace{6mm}\includegraphics[height=7cm]{warped}\\[3mm]
+  {\small\color{gris} Document détecté sur la photo, puis page redressée}
+\end{center}
+\vfill
+{\color{vert}\hrule height 0.8pt}
+\vspace{6mm}
+\begin{tabular}{@{}ll}
+  \textcolor{vert}{\textbf{Auteur}} & \auteur\\[2mm]
+  \textcolor{vert}{\textbf{Encadrant}} & \encadrant\\[2mm]
+  \textcolor{vert}{\textbf{Établissement}} & \etablissement\\[2mm]
+  \textcolor{vert}{\textbf{Année universitaire}} & \annee
+\end{tabular}
+\end{titlepage}
+
+% ==================== Page 2 : sommaire ====================
+\setcounter{page}{2}
+\begingroup
+\setlength{\parskip}{0pt}\small
+\tableofcontents
+\endgroup
+
+\clearpage
+% ==================== Page 3 : introduction ====================
+\begin{tcolorbox}[sharp corners,boxrule=0pt,colback=vertclair,left=4mm,right=4mm,top=3mm,bottom=3mm]
+  \textcolor{vert}{\sffamily\bfseries Résumé.} Ce projet détecte les quatre coins d'un document photographié de travers, puis le remet à plat. Il combine le filtre de Canny, la transformée de Hough et la recherche de contours, puis calcule une homographie. Sur 509 images simulées, 97,5~\% des documents sont correctement détectés. Sur 250 vraies photos, ce taux est de 50~\%, surtout à cause des fonds très encombrés. Une application web permet d'utiliser le système et de corriger les coins à la main.
+\end{tcolorbox}
+
+\section{Introduction}
+\subsection{Contexte}
+Le téléphone a largement remplacé le scanner pour numériser une facture, un cours ou un contrat. La photo est cependant rarement prise bien en face de la feuille. Celle-ci n'apparaît donc plus comme un rectangle, mais comme un quadrilatère déformé : les lignes de texte sont inclinées, et les caractères les plus éloignés paraissent plus petits. Le document devient plus difficile à lire, à archiver et à traiter par un logiciel de reconnaissance de texte.
+
+\subsection{Problématique et objectifs}
+La question est la suivante : comment retrouver automatiquement la page à plat à partir d'une seule photo ? Le projet poursuit quatre objectifs :
+\begin{itemize}
+  \item localiser les quatre coins du document, quel que soit le fond ;
+  \item calculer la transformation géométrique qui corrige la perspective ;
+  \item mesurer la qualité du résultat sur une base d'images annotée ;
+  \item rendre le traitement accessible dans une application web.
+\end{itemize}
+
+\subsection{Démarche suivie}
+Le sujet impose quatre phases, représentées dans la figure~\ref{fig:chaine}. Chacune utilise le résultat de la précédente.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=6mm]
+    \node[bloc,text width=27mm] (a) {\textbf{1. Prétraitement}\\lissage, Canny};
+    \node[bloc,text width=27mm,right=of a] (c) {\textbf{2. Extraction}\\Hough, contours};
+    \node[bloc,text width=27mm,right=of c] (d) {\textbf{3. Matrice}\\homographie $H$};
+    \node[bloc,text width=27mm,right=of d] (e) {\textbf{4. Redressement}\\page à plat};
+    \draw[fleche] (a)--(c); \draw[fleche] (c)--(d); \draw[fleche] (d)--(e);
+  \end{tikzpicture}
+  \caption{Les quatre phases du traitement.}
+  \label{fig:chaine}
+\end{figure}
+
+Le sujet nomme la troisième phase \og apprentissage \fg{}. Il ne s'agit pas ici d'entraîner un réseau de neurones : la matrice est obtenue par un calcul direct, refait pour chaque image. Ce choix rend la méthode explicable à chaque étape et permet de l'utiliser sans carte graphique.
+
+\clearpage
+% ==================== Page 4 : données ====================
+\section{Base de données}
+\subsection{Source des images}
+La base utilisée est \emph{Scanned Document: Table Dataset}, publiée sur Kaggle sous licence MIT~\cite{kaggle}. Elle contient 509 pages d'articles scientifiques scannées, dont 503 en format portrait et 6 en format paysage.
+
+\subsection{Génération des photos}
+Ces pages sont déjà à plat : elles ne présentent aucune perspective à corriger. Le script \texttt{prepare\_dataset.py} fabrique donc une photo simulée de $1600 \times 1200$ pixels à partir de chacune d'elles, en quatre étapes :
+\begin{enumerate}
+  \item la page est réduite, tournée de $-25$ à $+25$ degrés, puis inclinée par une homographie aléatoire ;
+  \item elle est posée sur un fond généré, avec une ombre portée ;
+  \item un éclairage non uniforme est appliqué à l'ensemble ;
+  \item du bruit, un léger flou et une compression JPEG sont ajoutés.
+\end{enumerate}
+Cette simulation présente deux avantages. La position exacte des quatre coins est connue, ce qui permet de mesurer l'erreur de détection. Le scan d'origine sert en outre de référence pour juger le redressement.
+
+\subsection{Répartition en classes}
+Les images sont réparties en cinq classes, selon le type de fond (figure~\ref{fig:classes} et tableau~\ref{tab:classes}).
+
+\begin{figure}[H]
+  \centering
+  \vignette{0.19}{cl_bois}{Bois}\hfill
+  \vignette{0.19}{cl_bureau_sombre}{Bureau sombre}\hfill
+  \vignette{0.19}{cl_tissu}{Tissu}\hfill
+  \vignette{0.19}{cl_bureau_clair}{Bureau clair}\hfill
+  \vignette{0.19}{cl_encombre}{Encombré}
+  \caption{Un exemple de photo simulée pour chaque classe.}
+  \label{fig:classes}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Nombre d'images et difficulté de chaque classe.}
+  \label{tab:classes}
+  \begin{tabular}{lrl}
+    \toprule
+    \textbf{Classe} & \textbf{Images} & \textbf{Difficulté principale}\\
+    \midrule
+    Bois & 102 & Veines qui créent de fausses lignes\\
+    Bureau sombre & 102 & Fort contraste, cas le plus simple\\
+    Tissu & 102 & Texture répétitive\\
+    Bureau clair & 102 & Faible contraste entre la feuille et le fond\\
+    Encombré & 101 & Objets rectangulaires et lignes parasites\\
+    \midrule
+    \textbf{Total} & \textbf{509} & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
+% ==================== Page 5 : architecture ====================
+\section{Architecture du projet}
+\subsection{Organisation générale}
+Tout le traitement d'image est regroupé dans un seul module, \texttt{core/pipeline.py}. Le notebook, le script d'évaluation et l'API l'importent tous les trois (figure~\ref{fig:archi}). Les résultats affichés dans l'application et ceux de l'évaluation proviennent donc du même code.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=9mm and 16mm]
+    \node[bloc] (prep) {\texttt{prepare\_dataset.py}\\génération des photos};
+    \node[fort,left=of prep] (scan) {Scans Kaggle\\509 pages à plat};
+    \node[fort,right=of prep] (base) {Base annotée\\509 photos, 4 coins};
+    \node[fort,below=of prep] (pipe) {\texttt{pipeline.py}\\les quatre phases};
+    \node[bloc,left=of pipe] (note) {Notebook\\démonstration};
+    \node[bloc,right=of pipe] (eval) {\texttt{evaluate.py}\\mesure des résultats};
+    \node[bloc,below=of pipe] (api) {\texttt{app.py}\\API FastAPI};
+    \node[bloc,right=of api] (res) {\texttt{results/}\\scores calculés};
+    \node[bloc,below=of api] (front) {Interface React\\quatre pages};
+    \node[bloc,left=of front] (user) {Utilisateur\\navigateur web};
+    \draw[fleche] (scan)--(prep); \draw[fleche] (prep)--(base); \draw[fleche] (base)--(eval);
+    \draw[fleche] (pipe)--(note); \draw[fleche] (pipe)--(eval); \draw[fleche] (pipe)--(api);
+    \draw[fleche] (eval)--(res); \draw[fleche] (res)--(api);
+    \draw[fleche,{Latex[length=2mm]}-{Latex[length=2mm]}] (api)--(front);
+    \draw[fleche,{Latex[length=2mm]}-{Latex[length=2mm]}] (user)--(front);
+  \end{tikzpicture}
+  \caption{Architecture du projet et circulation des données.}
+  \label{fig:archi}
+\end{figure}
+
+\subsection{Technologies utilisées}
+Le tableau~\ref{tab:techno} présente les outils de chaque partie. Le traitement repose sur la bibliothèque OpenCV~\cite{opencv}.
+
+\begin{table}[H]
+  \centering
+  \caption{Technologies et rôle de chaque partie.}
+  \label{tab:techno}
+  \begin{tabular}{lll}
+    \toprule
+    \textbf{Partie} & \textbf{Technologies} & \textbf{Rôle}\\
+    \midrule
+    Traitement & Python, OpenCV, NumPy & Les quatre phases et les mesures\\
+    Évaluation & pandas, multiprocessing & Calcul des scores sur la base\\
+    API & FastAPI, Uvicorn & Réception des images, envoi des résultats\\
+    Interface & React, Vite, CSS & Utilisation dans un navigateur\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Lancement de l'application}
+L'interface compilée est servie directement par l'API. Une fois l'interface compilée et la base préparée, une seule commande suffit :
+
+\begin{lstlisting}
+python backend/app.py      # puis ouvrir http://127.0.0.1:8000
+\end{lstlisting}
+
+
+\clearpage
+% ==================== Page 6 : prétraitement ====================
+\section{Phase 1 : prétraitement}
+Une photo contient de nombreux bords inutiles : texte, texture du fond, bruit du capteur. Le prétraitement les atténue afin de faire ressortir le contour de la feuille. Le tableau~\ref{tab:pretraitement} présente les opérations dans leur ordre d'exécution, et la figure~\ref{fig:pretraitement} leur effet sur une image.
+
+\begin{table}[H]
+  \centering
+  \caption{Opérations du prétraitement.}
+  \label{tab:pretraitement}
+  \begin{tabular}{lll}
+    \toprule
+    \textbf{Opération} & \textbf{Paramètres} & \textbf{Rôle}\\
+    \midrule
+    Réduction & 500 pixels de haut & Accélérer le calcul\\
+    Niveaux de gris & un seul canal & Préparer le filtre de Canny\\
+    Filtre bilatéral & 9, 75, 75 & Réduire le bruit en gardant les bords\\
+    Flou gaussien & $5 \times 5$ & Stabiliser le gradient\\
+    Fermeture & $7 \times 7$ & Effacer le texte sombre\\
+    Filtre de Canny & seuils automatiques & Détecter les bords\\
+    Fermeture & $5 \times 5$ & Relier les bords interrompus\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \vignette{0.242}{original}{Image réduite}\hfill
+  \vignette{0.242}{gray}{Niveaux de gris}\hfill
+  \vignette{0.242}{blurred}{Image lissée}\hfill
+  \vignette{0.242}{edges}{Bords de Canny}
+  \caption{Étapes du prétraitement sur une image de la classe Bois.}
+  \label{fig:pretraitement}
+\end{figure}
+
+\subsection{Seuils automatiques de Canny}
+Le filtre de Canny~\cite{canny} a besoin de deux seuils. Une règle courante les fixe autour de la luminosité médiane de l'image. Sur une feuille blanche posée sur un bureau clair, cette règle donne des seuils trop élevés et aucun bord n'est détecté. Le projet utilise donc la force réelle des bords, mesurée par les gradients de Sobel $G_x$ et $G_y$ :
+
+\begin{equation}
+  S_{\text{haut}} = \max\bigl(20,\ P_{90}(|G_x| + |G_y|)\bigr),
+  \qquad S_{\text{bas}} = \tfrac{1}{2}\,S_{\text{haut}}
+\end{equation}
+
+où $P_{90}$ désigne le 90\up{e}~centile. Les seuils s'adaptent ainsi au contraste de chaque photo. Pour l'image de la figure~\ref{fig:pretraitement}, ils valent 14 et 28.
+
+Le rapport entre la taille d'origine et la taille réduite est conservé. Il permet de replacer les coins dans la photo initiale : le redressement s'effectue donc en pleine résolution.
+
+\clearpage
+% ==================== Page 7 : détection ====================
+\section{Phase 2 : détection des quatre coins}
+Deux méthodes proposent chacune un quadrilatère (figure~\ref{fig:detection}), et le programme retient le plus fiable.
+
+\subsection{Méthode du contour}
+La fonction \texttt{findContours} extrait les contours de l'image de Canny. Les dix plus grands sont conservés, puis simplifiés par l'algorithme de Douglas-Peucker, avec une tolérance de 2 à 5~\% du périmètre. Le premier contour réduit à quatre sommets valides, et suffisamment appuyé sur les bords, est retenu. Cette méthode est précise, mais elle demande un bord presque continu.
+
+\subsection{Méthode de Hough}
+La transformée de Hough~\cite{hough} recherche des droites, même interrompues. Chaque droite est décrite par sa distance $\rho$ à l'origine et par l'angle $\theta$ de sa normale :
+
+\begin{equation}
+  x\cos\theta + y\sin\theta = \rho
+\end{equation}
+
+Chaque pixel de bord vote pour toutes les droites qui passent par lui, et les plus votées sont conservées. Le traitement se poursuit en trois temps :
+\begin{enumerate}
+  \item les droites presque identiques sont fusionnées ;
+  \item un algorithme k-means sépare les droites en deux familles d'orientation ;
+  \item deux droites de chaque famille sont croisées pour obtenir quatre coins.
+\end{enumerate}
+Toutes les combinaisons sont testées, avec dix droites au plus par famille. La meilleure est celle qui maximise le produit du support des bords, défini plus loin, par la racine carrée de l'aire.
+
+\begin{figure}[H]
+  \centering
+  \vignette{0.24}{contours}{Dix plus grands contours}\hfill
+  \vignette{0.24}{hough}{Droites de Hough}\hfill
+  \vignette{0.24}{detection}{Quadrilatère retenu}
+  \caption{Résultats de la phase 2. Les deux couleurs de droites correspondent aux deux familles.}
+  \label{fig:detection}
+\end{figure}
+
+\subsection{Critères de validité}
+Dans les deux méthodes, un quadrilatère n'est accepté que s'il est convexe et occupe entre 8 et 98~\% de l'image. Ses angles doivent être compris entre 45 et 135 degrés, et chaque côté doit mesurer au moins 10~\% de la plus petite dimension de l'image. Ces règles écartent les formes qui ne peuvent pas correspondre à une feuille.
+
+\clearpage
+% ==================== Page 8 : choix et affinage ====================
+\subsection{Choix du meilleur quadrilatère}
+Les deux propositions sont comparées (figure~\ref{fig:choix}) grâce au \emph{support des bords} : la part du périmètre qui se trouve à 3~pixels au plus d'un bord de Canny. Un point n'est compté que si l'intérieur est plus clair que l'extérieur, car une feuille est en général plus claire que son support. Cette condition élimine de nombreux quadrilatères formés par les veines du bois ou par des objets.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=8mm and 14mm]
+    \node[bloc,text width=48mm] (sup) {\textbf{Support des bords}\\calculé pour chaque proposition};
+    \node[bloc,above left=8mm and -12mm of sup] (c) {Quadrilatère\\du contour};
+    \node[bloc,above right=8mm and -12mm of sup] (h) {Quadrilatère\\de Hough};
+    \node[bloc,below=of sup,text width=48mm] (test) {\textbf{Meilleur support $\geq$ 0,35 ?}};
+    \node[fort,below left=8mm and -12mm of test] (oui) {\textbf{Oui}\\coins retenus};
+    \node[bloc,below right=8mm and -12mm of test] (non) {\textbf{Non}\\image rejetée};
+    \draw[fleche] (c)--(sup); \draw[fleche] (h)--(sup); \draw[fleche] (sup)--(test);
+    \draw[fleche] (test)--(oui); \draw[fleche] (test)--(non);
+  \end{tikzpicture}
+  \caption{Choix entre les deux méthodes.}
+  \label{fig:choix}
+\end{figure}
+
+Le contour reçoit un léger bonus de 0,05, car il est plus précis lorsque les deux méthodes sont proches. Si aucun support n'atteint 0,35, le programme préfère rejeter l'image plutôt que de produire un résultat faux. L'utilisateur peut alors placer les coins lui-même.
+
+\subsection{Affinage des coins}
+Les coins sont trouvés sur une image réduite. Une erreur d'un pixel y représente plusieurs pixels dans la photo d'origine. La fonction \texttt{refine\_corners} les corrige en pleine résolution :
+\begin{enumerate}
+  \item 60 points sont répartis le long de chaque côté ;
+  \item pour chacun, le gradient le plus fort est cherché perpendiculairement au côté ;
+  \item une droite est ajustée sur ces points, avec une méthode peu sensible aux valeurs aberrantes ;
+  \item les nouveaux coins sont les intersections des côtés voisins.
+\end{enumerate}
+
+\begin{table}[H]
+  \centering
+  \caption{Effet de l'affinage sur les 509 images simulées.}
+  \label{tab:affinage}
+  \begin{tabular}{lr}
+    \toprule
+    \textbf{Étape} & \textbf{Erreur médiane des coins}\\
+    \midrule
+    Avant affinage & 3,7 pixels\\
+    Après affinage & 0,3 pixel\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+L'erreur médiane est ainsi divisée par plus de dix (tableau~\ref{tab:affinage}). Si un nouveau coin s'éloigne trop de sa position initiale, il est ignoré.
+
+\clearpage
+% ==================== Page 9 : matrice ====================
+\section{Phase 3 : matrice de perspective}
+\subsection{Principe de l'homographie}
+Deux vues d'un même plan sont reliées par une homographie~\cite{hartley}, représentée par une matrice $H$ de taille $3 \times 3$. Elle associe chaque point $(x,y)$ de la photo à un point $(u,v)$ de la page à plat :
+
+\begin{equation}
+  s\begin{pmatrix}u\\v\\1\end{pmatrix}
+  = \begin{pmatrix}h_{11}&h_{12}&h_{13}\\h_{21}&h_{22}&h_{23}\\h_{31}&h_{32}&1\end{pmatrix}
+  \begin{pmatrix}x\\y\\1\end{pmatrix}
+\end{equation}
+
+Le facteur $s$ varie d'un point à l'autre : c'est lui qui traduit l'effet de perspective. Le dernier coefficient étant fixé à 1, il reste huit inconnues.
+
+Les quatre coins détectés sont associés aux coins d'un rectangle. Sa largeur et sa hauteur sont les plus grandes longueurs mesurées sur les côtés opposés du quadrilatère.
+
+\subsection{Résolution et vérification}
+Chaque coin fournit deux équations linéaires. Les quatre coins en donnent huit, soit exactement le nombre d'inconnues. La matrice est calculée par la fonction \texttt{getPerspectiveTransform} d'OpenCV, puis vérifiée par une méthode DLT (\emph{Direct Linear Transform}) écrite pour le projet :
+
+\begin{lstlisting}[language=Python]
+A = []
+for (x, y), (u, v) in zip(src, dst):
+    A.append([-x, -y, -1, 0, 0, 0, u*x, u*y, u])
+    A.append([0, 0, 0, -x, -y, -1, v*x, v*y, v])
+_, _, vt = np.linalg.svd(np.asarray(A, np.float64))
+H = vt[-1].reshape(3, 3) / vt[-1][8]
+\end{lstlisting}
+
+Pour chaque coin, les deux lignes de $A$ traduisent ces équations, où $h$ contient les coefficients de $H$ :
+
+\begin{equation}
+  \begin{pmatrix}
+    -x & -y & -1 & 0 & 0 & 0 & ux & uy & u\\
+    0 & 0 & 0 & -x & -y & -1 & vx & vy & v
+  \end{pmatrix} h = 0
+\end{equation}
+
+La solution est le vecteur singulier associé à la plus petite valeur singulière de la matrice $A$.
+
+Pour l'image d'exemple, la matrice obtenue est :
+
+\begin{equation}
+  H = \begin{pmatrix}
+    1{,}0679 & -0{,}4615 & -493{,}12\\
+    0{,}4643 & 0{,}9942 & -745{,}21\\
+    0{,}000162 & -0{,}000148 & 1
+  \end{pmatrix}
+\end{equation}
+
+L'écart maximal entre les deux calculs est de $4 \times 10^{-8}$ : les deux méthodes donnent le même résultat.
+
+\clearpage
+% ==================== Page 10 : redressement ====================
+\section{Phase 4 : redressement}
+\subsection{Application de la matrice}
+La fonction \texttt{warpPerspective} applique $H$ à la photo d'origine. Pour chaque pixel de la page de sortie, elle recherche la position correspondante dans la photo. Cette position tombe rarement sur un pixel exact : la couleur est donc calculée par interpolation bicubique à partir des pixels voisins, ce qui limite la perte de netteté du texte.
+
+\subsection{Rendus proposés}
+Trois versions de la page redressée sont disponibles :
+\begin{itemize}
+  \item \textbf{Brut} : la page redressée, sans autre modification ;
+  \item \textbf{Couleur} : le contraste local est renforcé par la méthode CLAHE, sur la luminance seulement ;
+  \item \textbf{Scan noir et blanc} : l'image est divisée par son fond estimé, afin de réduire les ombres, puis binarisée par un seuillage adaptatif.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \vignette{0.24}{warped}{Page redressée}\hspace{8mm}
+  \vignette{0.24}{enhanced}{Rendu noir et blanc}\hspace{8mm}
+  \vignette{0.24}{scan}{Scan d'origine}
+  \caption{Résultat du redressement, comparé au scan d'origine.}
+  \label{fig:resultat}
+\end{figure}
+
+\subsection{Qualité et temps de calcul}
+La page redressée est comparée au scan d'origine à l'aide de la corrélation croisée normalisée (ZNCC). Cette mesure vaut 1 lorsque les deux images sont identiques, à un changement de luminosité et de contraste près. Pour l'exemple de la figure~\ref{fig:resultat}, elle atteint 0,934.
+
+Dans l'application, une image de $1600 \times 1200$ pixels est traitée en 1,1~seconde environ. La recherche des coins en représente plus de 90~\%, car de nombreuses combinaisons de droites sont testées. Le calcul de la matrice prend moins d'une milliseconde et le redressement environ 40~millisecondes.
+
+\clearpage
+% ==================== Page 11 : application ====================
+\section{Application web}
+\subsection{Fonctionnement}
+L'application se compose d'une API et d'une interface nommée \emph{Rectify}. Le navigateur envoie une image à l'API, qui exécute les quatre phases et renvoie les coins, la matrice, les images intermédiaires et les temps de calcul. Le tableau~\ref{tab:routes} présente les principales routes.
+
+\begin{table}[H]
+  \centering
+  \caption{Principales routes de l'API.}
+  \label{tab:routes}
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Route} & \textbf{Rôle}\\
+    \midrule
+    \texttt{POST /api/process} & Traiter une image déposée ou choisie dans la base\\
+    \texttt{GET /api/dataset} & Obtenir les statistiques et des exemples de la base\\
+    \texttt{GET /api/evaluation} & Obtenir les résultats de l'évaluation\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Pages de l'interface}
+\begin{itemize}
+  \item \textbf{Studio} (figure~\ref{fig:interface}) : dépôt d'une photo, affichage de chaque phase et téléchargement du résultat ;
+  \item \textbf{Base de données} : nombre d'images, classes et exemples ;
+  \item \textbf{Évaluation} : scores, graphiques et cas difficiles ;
+  \item \textbf{Méthode} : explication des quatre phases.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.68\linewidth]{interface}
+  \caption{Le Studio : mesures, phases et comparaison avant/après.}
+  \label{fig:interface}
+\end{figure}
+
+\subsection{Correction manuelle}
+Lorsque la détection échoue, l'utilisateur déplace les quatre coins à la souris, puis relance le redressement. La matrice est alors recalculée à partir de ces nouveaux points. Cette possibilité rend l'application utilisable même sur les photos que la méthode automatique ne sait pas traiter.
+
+Un curseur permet ensuite de comparer la photo et la page redressée. Pour les images de la base, l'application affiche aussi les vrais coins et les mesures de qualité.
+
+\clearpage
+% ==================== Page 12 : résultats ====================
+\section{Résultats}
+\subsection{Mesures utilisées}
+\begin{itemize}
+  \item \textbf{IoU} : aire commune au quadrilatère détecté et au vrai, divisée par l'aire de leur union. Une détection est jugée correcte à partir de 0,90.
+  \item \textbf{Erreur des coins} : distance moyenne, en pixels, entre les coins détectés et les vrais.
+  \item \textbf{ZNCC} : ressemblance entre la page redressée et le scan d'origine.
+\end{itemize}
+
+\subsection{Résultats sur la base simulée}
+Sur les 509 images, 496 sont correctement détectées, soit 97,5~\%. L'IoU moyen est de 0,990 et l'erreur médiane des coins de 0,3~pixel. Le tableau~\ref{tab:fonds} détaille les résultats par type de fond.
+
+\begin{table}[H]
+  \centering
+  \caption{Résultats par type de fond.}
+  \label{tab:fonds}
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Fond} & \textbf{Images} & \textbf{Détections correctes} & \textbf{IoU moyen} & \textbf{ZNCC}\\
+    \midrule
+    Bureau sombre & 102 & 100,0~\% & 0,999 & 0,875\\
+    Bois & 102 & 98,0~\% & 0,991 & 0,820\\
+    Tissu & 102 & 97,1~\% & 0,991 & 0,803\\
+    Encombré & 101 & 97,0~\% & 0,986 & 0,838\\
+    Bureau clair & 102 & 95,1~\% & 0,981 & 0,745\\
+    \midrule
+    \textbf{Ensemble} & \textbf{509} & \textbf{97,5~\%} & \textbf{0,990} & \textbf{0,816}\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le bureau sombre, très contrasté, ne pose aucune difficulté. Le bureau clair est le cas le plus délicat, car le bord de la feuille se distingue mal du fond. Le ZNCC reste inférieur à 1, car les photos contiennent du bruit et du flou : même avec les vrais coins, il n'atteint que 0,876 en moyenne.
+
+\subsection{Intérêt de combiner les deux méthodes}
+La combinaison améliore nettement le taux obtenu par chaque méthode seule (figure~\ref{fig:comparaison}). Le contour est précis lorsque le bord est continu ; Hough prend le relais lorsqu'il est interrompu.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      xbar,width=0.74\linewidth,height=4.2cm,xmin=0,xmax=112,
+      bar width=10pt,enlarge y limits=0.3,
+      axis x line=none,axis y line*=left,axis line style={gris},ytick style={draw=none},
+      symbolic y coords={comb,hough,cont},ytick=data,
+      yticklabels={{Combinaison},{Hough seul},{Contour seul}},
+      tick label style={font=\small\sffamily},
+      nodes near coords={\pgfmathprintnumber[fixed,precision=1,use comma]{\pgfplotspointmeta}~\%},
+      nodes near coords style={font=\small\sffamily,text=black}]
+      \addplot[fill=vert,draw=none] coordinates {(97.5,comb) (85.5,hough) (90.2,cont)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Détections correctes sur les 509 images simulées.}
+  \label{fig:comparaison}
+\end{figure}
+
+\clearpage
+% ==================== Page 13 : analyse ====================
+\subsection{Analyse des échecs}
+Les 392 images pour lesquelles le contour a été retenu sont toutes correctes. Les 13 échecs viennent des 117 images où la méthode de Hough a été choisie. Dans huit de ces cas, le contour avait pourtant trouvé un bon quadrilatère. L'erreur vient alors du choix entre les deux propositions. La figure~\ref{fig:echec} montre un exemple d'échec. Un choix toujours juste porterait le taux à 99,0~\%.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.27\linewidth]{fail}
+  \caption{Exemple d'échec : le bord d'un objet voisin a été pris pour celui de la feuille.}
+  \label{fig:echec}
+\end{figure}
+
+\subsection{Test sur de vraies photos}
+La méthode a aussi été testée sur 250 images tirées au hasard de la base SmartDoc 2015~\cite{smartdoc}, composée de vraies prises de vue. Le taux de détection correcte est alors de 50~\%, avec de fortes différences selon le fond (figure~\ref{fig:smartdoc}).
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      xbar,width=0.74\linewidth,height=4.5cm,xmin=0,xmax=112,
+      bar width=9pt,enlarge y limits=0.15,
+      axis x line=none,axis y line*=left,axis line style={gris},ytick style={draw=none},
+      symbolic y coords={e,d,c,b,a},ytick=data,
+      yticklabels={{Fond 5 (36 images)},{Fond 4 (47 images)},{Fond 3 (48 images)},{Fond 2 (62 images)},{Fond 1 (57 images)}},
+      tick label style={font=\small\sffamily},
+      nodes near coords={\pgfmathprintnumber[fixed,precision=0]{\pgfplotspointmeta}~\%},
+      nodes near coords style={font=\small\sffamily,text=black}]
+      \addplot[fill=vert,draw=none] coordinates {(0,e) (4.3,d) (85.4,c) (80.6,b) (57.9,a)};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Détections correctes sur SmartDoc, selon le fond.}
+  \label{fig:smartdoc}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \vignette{0.34}{real_background03}{Fond 3 : document détecté}\hspace{6mm}
+  \vignette{0.34}{real_background05}{Fond 5 : aucun document retenu}
+  \caption{Deux vraies photos de la base SmartDoc.}
+  \label{fig:reelles}
+\end{figure}
+
+Les trois premiers fonds sont assez dégagés. Dans l'exemple du fond 5, la feuille est posée sur d'autres feuilles, et des objets masquent ses bords : la détection échoue (figure~\ref{fig:reelles}). Ce test montre que le score de 97,5~\% ne peut pas être généralisé à toutes les photos.
+
+\clearpage
+% ==================== Page 14 : bilan ====================
+\section{Limites et perspectives}
+\subsection{Limites}
+\begin{itemize}
+  \item \textbf{Données simulées} : elles sont plus simples que la réalité, et les mêmes images ont servi à la mise au point et à l'évaluation.
+  \item \textbf{Feuille claire} : un document plus sombre que son support est mal détecté.
+  \item \textbf{Feuille plane} : une page pliée ou courbée ne peut pas être corrigée par une homographie.
+  \item \textbf{Proportions} : elles sont estimées à partir de la photo et peuvent différer du format réel.
+\end{itemize}
+
+\subsection{Améliorations possibles}
+\begin{enumerate}
+  \item améliorer la règle de choix entre le contour et la méthode de Hough ;
+  \item séparer les images de mise au point et les images de test ;
+  \item entraîner un réseau de neurones à localiser les coins sur de vraies photos ;
+  \item ajouter une reconnaissance de texte après le redressement.
+\end{enumerate}
+
+\section{Conclusion}
+Le projet réalise les quatre phases demandées, de la détection des bords au redressement de la page. L'association du contour et de la transformée de Hough, complétée par un affinage des coins, donne 97,5~\% de détections correctes sur la base simulée, avec une erreur médiane de 0,3~pixel.
+
+Le test sur de vraies photos fixe aussi les limites de la méthode : elle convient aux fonds dégagés, mais pas aux bureaux très encombrés. L'application web compense en partie cette faiblesse grâce à la correction manuelle des coins. L'utilisation d'un réseau de neurones entraîné sur des photos réelles constitue la suite la plus prometteuse.
+
+\begin{thebibliography}{9}
+\small
+\setlength{\itemsep}{1pt}
+\bibitem{canny} J. Canny, \emph{A Computational Approach to Edge Detection}, IEEE Transactions on Pattern Analysis and Machine Intelligence, 1986.
+\bibitem{hough} R. O. Duda et P. E. Hart, \emph{Use of the Hough Transformation to Detect Lines and Curves in Pictures}, Communications of the ACM, 1972.
+\bibitem{hartley} R. Hartley et A. Zisserman, \emph{Multiple View Geometry in Computer Vision}, Cambridge University Press, 2004.
+\bibitem{smartdoc} J.-C. Burie et al., \emph{ICDAR 2015 Competition on Smartphone Document Capture and OCR (SmartDoc)}, ICDAR, 2015.
+\bibitem{kaggle} \emph{Scanned Document: Table Dataset}, Kaggle, \url{https://www.kaggle.com/datasets/jayasooryantm/table-extraction}.
+\bibitem{opencv} OpenCV, documentation officielle, \url{https://docs.opencv.org}.
+\end{thebibliography}
+
+\end{document}
