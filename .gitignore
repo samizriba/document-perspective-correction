@@ -1,0 +1,20 @@
+# Données (à télécharger, voir README)
+data/raw/
+data/images/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Interface
+node_modules/
+dist/
+
+# Divers
+.env
+.DS_Store
+Thumbs.db
+MMM.txt
